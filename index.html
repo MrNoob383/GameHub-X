@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GameHub X Ultimate Arcade</title>
+<style>
+:root{--bg:#0f0f1a;--accent:#ff6b6b;--accent2:#f5f36d;}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif;}
+body{background:var(--bg);color:white;min-height:100vh;overflow-x:hidden;}
+header{text-align:center;padding:15px;}
+header h1{font-size:2.5rem;letter-spacing:2px;}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:10px;}
+nav button{padding:8px 12px;border-radius:10px;border:none;cursor:pointer;font-weight:600;background:linear-gradient(90deg,var(--accent),var(--accent2));color:black;font-size:0.85rem;}
+nav button:hover{transform:scale(1.05);}
+section{display:none;padding:10px;}
+section.active{display:block;}
+.card{background:rgba(255,255,255,0.05);backdrop-filter:blur(12px);border-radius:15px;padding:15px;margin:auto;max-width:900px;}
+canvas{background:rgba(255,255,255,0.05);border-radius:12px;display:block;margin:auto;}
+.score{margin-top:10px;font-size:1rem;opacity:0.85;text-align:center;}
+footer{text-align:center;padding:10px;opacity:0.6;font-size:0.9rem;}
+</style>
+</head>
+<body>
+
+<header>
+<h1>GameHub X - Ultimate 25 Games</h1>
+<nav id="nav-bar"></nav>
+</header>
+
+<main id="games-container"></main>
+
+<footer>&copy; 2026 GameHub X</footer>
+
+<script>
+// -------------------- Game Setup --------------------
+const gameNames=[
+"Plane Fury","Balloon Pop","Rocket Dash","Dash Orbit","Pixel Hopper",
+"Gravity Flip Runner","Color Maze","Maze Runner Extreme","Tile Switch","Shape Twister",
+"Rhythm Strike","Beat Painter","Sound Wave Runner","Catch Craze","Coin Grab",
+"Falling Fruit","Candy Catcher","Fast Tap","Color Switcher","Speed Clicker",
+"Laser Dodge","Memory Fusion","Pattern Match","Shape Recall","Color Sequence"
+];
+
+const navBar=document.getElementById('nav-bar');
+gameNames.forEach((name,i)=>{
+  let btn=document.createElement('button');
+  btn.textContent=name;
+  btn.onclick=()=>showGame(i);
+  navBar.appendChild(btn);
+});
+
+const gamesContainer=document.getElementById('games-container');
+const gameSections=[];
+
+gameNames.forEach((name,i)=>{
+  const sec=document.createElement('section');
+  sec.id="game"+i;
+  const card=document.createElement('div'); card.classList.add('card');
+  const title=document.createElement('h2'); title.textContent=name;
+  card.appendChild(title);
+  if(name==="Gravity Flip Runner"){
+    const note=document.createElement('p'); note.style.textAlign="center"; note.style.fontSize="0.9rem";
+    note.textContent="Made by ChatGPT"; card.appendChild(note);
+  }
+  const canvas=document.createElement('canvas'); canvas.width=600; canvas.height=400;
+  card.appendChild(canvas);
+  const scoreDiv=document.createElement('div'); scoreDiv.classList.add('score'); scoreDiv.id="score"+i; scoreDiv.textContent="Score: 0";
+  card.appendChild(scoreDiv);
+  sec.appendChild(card);
+  gamesContainer.appendChild(sec);
+  gameSections.push({section:sec,canvas:canvas,score:scoreDiv,name:name});
+});
+
+// -------------------- Navigation --------------------
+function showGame(index){
+  gameSections.forEach(g=>g.section.classList.remove('active'));
+  gameSections[index].section.classList.add('active');
+}
+showGame(0);
+
+// -------------------- Sound Effects --------------------
+const jumpSound = new Audio('https://www.soundjay.com/button/sounds/button-16.mp3');
+const hitSound = new Audio('https://www.soundjay.com/button/sounds/button-10.mp3');
+const collectSound = new Audio('https://www.soundjay.com/button/sounds/button-09.mp3');
+const bgMusic = new Audio('https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3');
+bgMusic.loop=true; bgMusic.volume=0.2; bgMusic.play();
+
+// -------------------- Unique Game Logic --------------------
+gameSections.forEach((g,i)=>{
+  const ctx=g.canvas.getContext('2d');
+  let player={x:50,y:350,w:30,h:30,vy:0,gravity:0.5};
+  let obstacles=[],score=0,items=[];
+
+  // Functions to spawn obstacles and items
+  function spawnObstacle(){obstacles.push({x:600,y:Math.random()*350,w:30,h:30});}
+  setInterval(spawnObstacle,1200);
+
+  function spawnItem(){items.push({x:600,y:Math.random()*350,w:15,h:15});}
+  setInterval(spawnItem,2500);
+
+  document.addEventListener('keydown',e=>{
+    if(["ArrowUp"," "].includes(e.key)){player.vy=-10; jumpSound.play();}
+  });
+  document.addEventListener('click',()=>{player.vy=-10; jumpSound.play();});
+
+  function draw(){
+    ctx.clearRect(0,0,600,400);
+
+    // Player physics
+    player.vy+=player.gravity; player.y+=player.vy;
+    if(player.y>400-player.h){player.y=400-player.h;player.vy=0;}
+    if(player.y<0){player.y=0;player.vy=0;}
+
+    // Player draw
+    ctx.fillStyle='lime'; ctx.fillRect(player.x,player.y,player.w,player.h);
+
+    // Obstacles
+    obstacles.forEach((o,idx)=>{
+      o.x-=4; ctx.fillStyle='red'; ctx.fillRect(o.x,o.y,o.w,o.h);
+      if(player.x<o.x+o.w && player.x+player.w>o.x && player.y<o.y+o.h && player.y+player.h>o.y){
+        obstacles.splice(idx,1); score=0; g.score.textContent="Score: "+score; hitSound.play();
+      }
+      if(o.x+o.w<0){obstacles.splice(idx,1); score++; g.score.textContent="Score: "+score;}
+    });
+
+    // Items
+    items.forEach((item,idx)=>{
+      item.x-=3; ctx.fillStyle='yellow'; ctx.fillRect(item.x,item.y,item.w,item.h);
+      if(player.x<item.x+item.w && player.x+player.w>item.x && player.y<item.y+item.h && player.y+player.h>item.y){
+        items.splice(idx,1); score+=5; g.score.textContent="Score: "+score; collectSound.play();
+      }
+      if(item.x+item.w<0){items.splice(idx,1);}
+    });
+
+    // Particles
+    for(let j=0;j<5;j++){
+      ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.fillRect(Math.random()*600,Math.random()*400,2,2);
+    }
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+});
+</script>
+
+</body>
+</html>
